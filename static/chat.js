@@ -1,142 +1,5 @@
-// ==========================================
-// V5: Voice Input and Voice Output
-// ==========================================
-
-// Check browser speech recognition support
-const SpeechRecognition =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
-
-let recognition = null;
-let isListening = false;
-
-
-// ==========================================
-// 1. Initialize Speech Recognition
-// ==========================================
-
-if (SpeechRecognition) {
-
-    recognition = new SpeechRecognition();
-
-    recognition.lang = "en-IN";
-    recognition.continuous = false;
-    recognition.interimResults = false;
-
-    recognition.onstart = function () {
-
-        isListening = true;
-
-        const micButton = document.getElementById("mic-button");
-
-        if (micButton) {
-            micButton.textContent = "🛑 Stop Listening";
-        }
-    };
-
-
-    recognition.onresult = function (event) {
-
-        const transcript =
-            event.results[0][0].transcript;
-
-        const input = document.getElementById("user-input");
-
-        input.value = transcript;
-
-        // Automatically send recognized speech
-        sendMessage();
-    };
-
-
-    recognition.onerror = function (event) {
-
-        console.error("Speech recognition error:", event.error);
-
-        if (event.error === "not-allowed") {
-            alert("Please allow microphone access.");
-        } else if (event.error === "no-speech") {
-            alert("No speech detected. Please try again.");
-        } else {
-            alert("Speech recognition error: " + event.error);
-        }
-    };
-
-
-    recognition.onend = function () {
-
-        isListening = false;
-
-        const micButton = document.getElementById("mic-button");
-
-        if (micButton) {
-            micButton.textContent = "🎤 Speak";
-        }
-    };
-
-}
-
-
-// ==========================================
-// 2. Start or Stop Voice Input
-// ==========================================
-
-function toggleVoiceInput() {
-
-    if (!recognition) {
-
-        alert(
-            "Speech recognition is not supported in this browser. Please use Google Chrome."
-        );
-
-        return;
-    }
-
-    if (isListening) {
-
-        recognition.stop();
-
-    } else {
-
-        try {
-            recognition.start();
-        } catch (error) {
-            console.error(error);
-        }
-
-    }
-}
-
-
-// ==========================================
-// 3. Text-to-Speech Output
-// ==========================================
-
-function speakResponse(message) {
-
-    if (!("speechSynthesis" in window)) {
-        console.log("Speech synthesis is not supported.");
-        return;
-    }
-
-    // Stop previous speech
-    window.speechSynthesis.cancel();
-
-    const speech = new SpeechSynthesisUtterance(message);
-
-    speech.lang = "en-IN";
-    speech.rate = 1;
-    speech.pitch = 1;
-    speech.volume = 1;
-
-    window.speechSynthesis.speak(speech);
-}
-
-
-// ==========================================
-// 4. Send User Message to Chatbot
-// ==========================================
-
+javascript
+// Send message to chatbot
 async function sendMessage() {
 
     const input = document.getElementById("user-input");
@@ -150,7 +13,6 @@ async function sendMessage() {
 
     // Display user message
     const userDiv = document.createElement("div");
-
     userDiv.className = "user-message";
     userDiv.textContent = message;
 
@@ -161,17 +23,13 @@ async function sendMessage() {
     try {
 
         const response = await fetch("/chat", {
-
             method: "POST",
-
             headers: {
                 "Content-Type": "application/json"
             },
-
             body: JSON.stringify({
                 message: message
             })
-
         });
 
         if (!response.ok) {
@@ -180,94 +38,137 @@ async function sendMessage() {
 
         const data = await response.json();
 
+        // Get chatbot response
+        const botReply = data.response || data.answer || "Sorry, I couldn't find an answer.";
+
         // Display chatbot response
         const botDiv = document.createElement("div");
-
         botDiv.className = "bot-message";
-        botDiv.textContent = data.answer;
+        botDiv.textContent = botReply;
 
         chatBox.appendChild(botDiv);
 
         // Speak chatbot response
-        speakResponse(data.answer);
+        speakResponse(botReply);
 
     } catch (error) {
 
         const errorDiv = document.createElement("div");
-
         errorDiv.className = "bot-message";
         errorDiv.textContent = "Sorry, something went wrong!";
 
         chatBox.appendChild(errorDiv);
 
-        console.error(error);
+        console.error("Chat error:", error);
     }
 
     chatBox.scrollTop = chatBox.scrollHeight;
 }
 
 
-// ==========================================
-// 5. Reset Conversation Memory
-// ==========================================
+// Voice input using speech recognition
+function startListening() {
 
+    const SpeechRecognition =
+        window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+        alert("Speech recognition is not supported in this browser.");
+        return;
+    }
+
+    const recognition = new SpeechRecognition();
+
+    recognition.lang = "en-IN";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.start();
+
+    recognition.onresult = function (event) {
+
+        const transcript = event.results[0][0].transcript;
+
+        document.getElementById("user-input").value = transcript;
+
+        sendMessage();
+    };
+
+    recognition.onerror = function (event) {
+        console.error("Speech recognition error:", event.error);
+    };
+}
+
+
+// Voice output using speech synthesis
+function speakResponse(text) {
+
+    if (!("speechSynthesis" in window)) {
+        return;
+    }
+
+    window.speechSynthesis.cancel();
+
+    const speech = new SpeechSynthesisUtterance(text);
+
+    speech.lang = "en-IN";
+    speech.rate = 1;
+    speech.pitch = 1;
+
+    window.speechSynthesis.speak(speech);
+}
+
+
+// Reset conversation
 async function resetConversation() {
+
+    const chatBox = document.getElementById("chat-box");
 
     try {
 
-        // Stop any ongoing voice recognition
-        if (recognition && isListening) {
-            recognition.stop();
-        }
-
-        // Stop speech output
-        if ("speechSynthesis" in window) {
-            window.speechSynthesis.cancel();
-        }
-
         const response = await fetch("/reset", {
-
             method: "POST"
-
         });
 
-        const data = await response.json();
-
-        // Clear previous messages
-        const chatBox = document.getElementById("chat-box");
+        if (!response.ok) {
+            throw new Error("Unable to reset conversation.");
+        }
 
         chatBox.innerHTML = "";
 
-        // Display reset confirmation
         const botDiv = document.createElement("div");
-
         botDiv.className = "bot-message";
-        botDiv.textContent = data.answer;
+        botDiv.textContent = "Hello! How can I help you with birthdays?";
 
         chatBox.appendChild(botDiv);
 
+        window.speechSynthesis.cancel();
+
     } catch (error) {
 
-        console.error(error);
+        console.error("Reset error:", error);
+        alert("Unable to reset conversation. Please try again.");
 
-        alert("Unable to reset conversation.");
     }
 }
 
 
-// ==========================================
-// 6. Send Message When Enter Is Pressed
-// ==========================================
+// Send message when Enter key is pressed
+document.addEventListener("DOMContentLoaded", function () {
 
-document.getElementById("user-input").addEventListener(
-    "keypress",
-    function (event) {
+    const input = document.getElementById("user-input");
 
-        if (event.key === "Enter") {
+    if (input) {
 
-            sendMessage();
+        input.addEventListener("keypress", function (event) {
 
-        }
+            if (event.key === "Enter") {
+                event.preventDefault();
+                sendMessage();
+            }
+
+        });
 
     }
-);
+
+});
