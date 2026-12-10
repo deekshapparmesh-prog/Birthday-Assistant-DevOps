@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Birthday Assistant - V5</title>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>🎂 Birthday Assistant</h1>
+
+        <p>Your personal birthday reminder chatbot!</p>
+
+        <div id="chat-box">
+
+            <div class="bot-message">
+                Hello! I'm your Birthday Assistant.
+                Ask me about upcoming birthdays!
+            </div>
+
+        </div>
+
+        <!-- Text and Voice Input -->
+        <div class="input-area">
+
+            <input
+                type="text"
+                id="user-input"
+                placeholder="Ask me something..."
+            >
+
+            <button onclick="sendMessage()">
+                Send
+            </button>
+
+            <button
+                id="mic-button"
+                onclick="toggleVoiceInput()"
+                type="button"
+            >
+                🎤 Speak
+            </button>
+
+        </div>
+
+        <!-- Voice Information -->
+        <p class="voice-info">
+            Click Speak and ask your birthday question.
+        </p>
+
+        <!-- Reset Conversation -->
+        <div class="reset-area">
+
+            <button onclick="resetConversation()">
+                Reset Conversation
+            </button>
+
+        </div>
+
+    </div>
+
+    <script src="{{ url_for('static', filename='chat.js') }}"></script>
+
+</body>
+</html>

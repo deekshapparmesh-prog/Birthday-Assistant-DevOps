@@ -1,95 +1,94 @@
 from flask import Flask, render_template, request, jsonify, session
 import pandas as pd
+import logging
 
 from hybrid_nlu import parse_hybrid
 from service import execute
 from dialogue import enrich_with_context, update_state
 
+# Flask application
 app = Flask(__name__)
 
-# Secret key for Flask sessions
 app.secret_key = "birthday-assistant-development-key"
 
-# Load Excel dataset
-df = pd.read_excel("data/people.xlsx")
+# Logging configuration
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
-# Convert DOB into datetime format
+# Load birthday dataset
+df = pd.read_excel("data/people.xlsx")
 df["DOB"] = pd.to_datetime(df["DOB"])
 
-app.logger.warning("Birthday dataset loaded successfully!")
-app.logger.warning("Total people: %s", len(df))
+logger.info("Birthday dataset loaded successfully!")
+logger.info("Total people: %s", len(df))
 
 
-# Home page
+# Homepage
 @app.route("/")
 def index():
     return render_template("index.html")
 
 
-# Chat endpoint
+# Chat API
 @app.route("/chat", methods=["POST"])
 def chat():
+    try:
+        data = request.get_json()
 
-    data = request.get_json(silent=True) or {}
-    message = data.get("message", "").strip()
+        user_message = data.get("message", "").strip()
 
-    if not message:
+        if not user_message:
+            return jsonify({
+                "response": "Please enter a message."
+            }), 400
+
+        # Initialize conversation state
+        if "conversation_state" not in session:
+            session["conversation_state"] = {}
+
+        # Parse user intent
+        parsed = parse_hybrid(user_message)
+
+        # Add conversation context
+        parsed = enrich_with_context(
+            parsed,
+            session["conversation_state"]
+        )
+
+        # Execute the requested action
+        response = execute(parsed, df)
+
+        # Update conversation state
+        session["conversation_state"] = update_state(
+            parsed,
+            session["conversation_state"]
+        )
+
         return jsonify({
-            "answer": "Please enter a question."
-        }), 400
+            "response": response
+        })
 
-    # Step 1: Understand the user's message
-    parsed = parse_hybrid(message, df)
+    except Exception as e:
+        logger.exception("Chat processing error")
 
-    # Step 2: Retrieve previous conversation state
-    state = session.get("dialogue_state", {})
+        return jsonify({
+            "response": "Sorry, something went wrong. Please try again."
+        }), 500
 
-    # Step 3: Apply conversation context
-    parsed = enrich_with_context(parsed, state, message)
 
-    # Step 4: Generate response
-    answer = execute(parsed, df)
-
-    # Step 5: Update conversation memory
-    state = update_state(parsed, state)
-
-    # Step 6: Save session
-    session["dialogue_state"] = state
-    session.modified = True
-
-    # Step 7: Debug information
-    print("\n========== V5 DEBUG INFO ==========")
-    print("USER MESSAGE:", message)
-    print("DETECTED INTENT:", parsed["intent"])
-    print("EXTRACTED ENTITIES:", parsed["entities"])
-    print("DIALOGUE STATE:", state)
-    print("CHATBOT RESPONSE:", answer)
-    print("===================================\n")
-
-    # Step 8: Return response
+# Health check endpoint
+@app.route("/health")
+def health():
     return jsonify({
-        "answer": answer,
-        "debug": parsed,
-        "dialogue_state": state
-    })
+        "status": "healthy",
+        "application": "Birthday Assistant"
+    }), 200
 
 
-# Reset conversation
-@app.route("/reset", methods=["POST"])
-def reset():
-
-    session.pop("dialogue_state", None)
-
-    return jsonify({
-        "answer": "Conversation memory has been cleared."
-    })
-
-
-# Run V5 application
+# Run application
 if __name__ == "__main__":
-
     app.run(
-        host="127.0.0.1",
+        host="0.0.0.0",
         port=5004,
-        debug=True
+        debug=False
     )
