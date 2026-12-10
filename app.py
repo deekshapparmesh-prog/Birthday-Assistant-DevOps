@@ -47,7 +47,7 @@ def chat():
             session["conversation_state"] = {}
 
         # Parse user intent
-        parsed = parse_hybrid(user_message)
+        parsed = parse_hybrid(user_message, df)
 
         # Add conversation context
         parsed = enrich_with_context(
